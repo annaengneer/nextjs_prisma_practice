@@ -1,0 +1,112 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+generator zod {
+  provider                         = "zod-prisma-types"
+  useMultipleFiles                 = true
+  writeBarrelFiles                 = false
+  createOptionalDefaultValuesTypes = true
+  createRelationValuesTypes        = true
+  createPartialTypes               = true
+}
+
+model User {
+  id                Int                @id @default(autoincrement())
+  /// @zod.string.min(1).max(30)
+  username          String             @unique @db.VarChar(30)
+  /// @zod.string.email().min(1).max(255)
+  email             String             @unique @db.VarChar(255)
+  password          String
+  createAt          DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at")
+  articles          Article[]
+  userOrganizations UserOrganization[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model Article {
+  id             Int      @id @default(autoincrement())
+  /// @zod.string.min(1).max(100)
+  title          String   @db.VarChar(100)
+  /// @zod.string.min(1)
+  content        String
+  userId         Int      @map("user_id")
+  organizationId Int?     @map("organization_id")
+  createAt       DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  articleTags  ArticleTag[]
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@map("articles")
+}
+
+model Tag {
+  id          Int          @id @default(autoincrement())
+  /// @zod.string.min(1).max(30)
+  name        String       @unique @db.VarChar(30)
+  createAt    DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at")
+  articleTags ArticleTag[]
+
+  @@index([name])
+  @@map("tags")
+}
+
+model ArticleTag {
+  id        Int      @id @default(autoincrement())
+  articleId Int      @map("article_id")
+  tagId     Int      @map("tag_id")
+  createAt  DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+  @@index([tagId])
+  @@map("article_tags")
+}
+
+model Organization {
+  id                Int                @id @default(autoincrement())
+  /// @zod.string.min(1).max(30)
+  name              String             @unique @db.VarChar(30)
+  createAt          DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at")
+  userOrganizations UserOrganization[]
+  articles          Article[]
+
+  @@map("organizations")
+}
+
+model UserOrganization {
+  id             Int          @id @default(autoincrement())
+  role           Role         @default(MEMBER)
+  userId         Int          @map("user_id")
+  organizationId Int          @map("organization_id")
+  createAt       DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@map("user_organizations")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
